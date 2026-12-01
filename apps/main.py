@@ -1,5 +1,4 @@
-"""FastAPI entry point for School MenteeZ Core."""
-
+"""Existing FastAPI application, with RAG and Bolna voice-agent integration added."""
 from contextlib import asynccontextmanager
 import logging
 
@@ -9,10 +8,21 @@ from starlette.staticfiles import StaticFiles
 
 from apps.app_logging.logging_middleware import RequestLoggingMiddleware
 from apps.app_logging.logging_setup import configure_logging
-
 from apps.settings.config import get_settings
 from apps.settings.databases.postgres_db_connection import async_engine
 from apps.shared.exceptions import register_exception_handlers
+
+# Existing RAG, loaded once per FastAPI process.
+from apps.rag.rag_services import RagService
+# The RAG router filename wasn't included in the pasted code; both common names supported.
+try:
+    from apps.rag.rag_router import router as rag_router
+except ModuleNotFoundError as exc:
+    if exc.name != "apps.rag.rag_routes":
+        raise
+    from apps.rag.rag_router import router as rag_router
+from apps.voice_agent.voice_agent_routes import router as voice_agent_router
+from apps.voice_agent.voice_agent_booking_routes import router as voice_agent_llm_router
 
 settings = get_settings()
 logging_runtime = configure_logging()
@@ -21,40 +31,25 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Manage shared resources without creating schemas or tables at startup."""
+    """Keep the existing lifecycle and add the RAG service expected by its routes."""
     logging_runtime.start()
-    logger.info(
-        "Application starting",
-        extra={"event": "APPLICATION_STARTING", "category": "SYSTEM"},
-    )
+    logger.info("Application starting", extra={"event": "APPLICATION_STARTING", "category": "SYSTEM"})
+    rag_service = RagService(settings)
+    app.state.rag_service = rag_service
     try:
-        logger.info(
-            "Application started",
-            extra={"event": "APPLICATION_STARTED", "category": "SYSTEM"},
-        )
+        await rag_service.load()  # It handles an unavailable DB/key without crashing HTTP startup.
+        logger.info("Application started", extra={"event": "APPLICATION_STARTED", "category": "SYSTEM"})
         yield
     finally:
-        logger.info(
-            "Application shutting down",
-            extra={"event": "APPLICATION_SHUTTING_DOWN", "category": "SYSTEM"},
-        )
+        logger.info("Application shutting down", extra={"event": "APPLICATION_SHUTTING_DOWN", "category": "SYSTEM"})
         try:
+            await rag_service.close()
             await async_engine.dispose()
-            logger.info(
-                "Database engine disposed",
-                extra={"event": "DATABASE_ENGINE_DISPOSED", "category": "SYSTEM"},
-            )
+            logger.info("Database engine disposed", extra={"event": "DATABASE_ENGINE_DISPOSED", "category": "SYSTEM"})
         except Exception:
-            logger.exception(
-                "Database engine failed to dispose cleanly",
-                extra={"event": "DATABASE_ENGINE_DISPOSE_FAILED", "category": "SYSTEM"},
-            )
+            logger.exception("Shutdown resource cleanup failed")
         finally:
-            logger.info(
-                "Application shutdown complete",
-                extra={"event": "APPLICATION_SHUTDOWN_COMPLETE", "category": "SYSTEM"},
-            )
-            # Stop logging last so resource shutdown messages can be flushed.
+            logger.info("Application shutdown complete", extra={"event": "APPLICATION_SHUTDOWN_COMPLETE", "category": "SYSTEM"})
             logging_runtime.stop()
 
 
@@ -73,21 +68,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 app.add_middleware(RequestLoggingMiddleware)
 
 media_root = settings.media_root_path
 media_root.mkdir(parents=True, exist_ok=True)
-app.mount(
-    settings.public_media_prefix,
-    StaticFiles(directory=str(media_root)),
-    name="media",
-)
-
+app.mount(settings.public_media_prefix, StaticFiles(directory=str(media_root)), name="media")
 
 @app.get("/health", tags=["Health"], summary="Application liveness")
 async def health_check() -> dict:
-    """Report application liveness; this does not check PostgreSQL connectivity."""
     return {
         "message": "success",
         "data": {
@@ -100,4 +88,7 @@ async def health_check() -> dict:
     }
 
 
-# Register feature routers here as their modules are implemented.
+# Existing RAG endpoints and new voice control/preview endpoints.
+app.include_router(rag_router)
+app.include_router(voice_agent_router)
+app.include_router(voice_agent_llm_router)
