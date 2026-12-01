@@ -1,8 +1,27 @@
-"""Model registry for future Alembic metadata discovery."""
+"""
+Metadata aggregation point for Alembic migrations.
+
+What this does
+--------------
+Imports every RAG ORM model so that they register themselves on ``Base.metadata``,
+then re-exports that metadata as ``target_metadata`` for Alembic to compare
+against the live database when generating/applying migrations.
+
+Why it exists
+-------------
+Alembic needs one object that "knows" about all tables. Importing the models here
+(rather than in the Alembic env file) keeps that wiring in the database package.
+Add any future model modules to the imports below so migrations stay complete.
+"""
 
 from apps.settings.databases.base_class import Base
 
-# Import each feature's model module here when it is added, so all tables are registered.
+# Importing the models is what populates Base.metadata. The noqa markers keep
+# linters from flagging these as "unused" — they are imported for their side
+# effect of registering tables.
+from apps.rag import rag_models  # noqa: F401
+
+# Alembic reads this to know the desired schema state.
 target_metadata = Base.metadata
 
 __all__ = ["Base", "target_metadata"]
