@@ -1,3 +1,7 @@
+"""Core settings shared with parent portal, with school-specific service defaults.
+
+Includes WhatsApp Cloud API settings for the dealership prototype.
+"""
 """Existing shared settings preserved; only RAG and voice-agent settings added.
 
 The environment selector and database/media/logging settings remain compatible
@@ -56,6 +60,17 @@ class Settings(BaseSettings):
     log_shutdown_flush_timeout_seconds: float = 3.0
     log_request_body: bool = False
     log_response_body: bool = False
+
+    # WhatsApp Cloud API. Uppercase field names are required by the copied
+    # whatsapp_client.py and whatsapp_services.py modules.
+    WA_ACCESS_TOKEN: str = ""
+    WA_PHONE_NUMBER_ID: str = ""
+    WA_WABA_ID: str = ""
+    WA_APP_SECRET: str = ""
+    WA_VERIFY_TOKEN: str = ""
+    WA_GRAPH_VERSION: str = "v23.0"
+    # True = simulate sending; False = send real messages via Meta.
+    WA_DRY_RUN: bool = True
 
     # EXISTING RAG fields used by the user's apps.rag modules.
     rag_enabled: bool = True

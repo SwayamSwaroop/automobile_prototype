@@ -1,23 +1,27 @@
-# Automobile dealership WhatsApp prototype — pinned direct dependencies
-# Web API
+
+# FastAPI Backend
 fastapi==0.123.7
 uvicorn==0.38.0
 aiofiles==24.1.0
 
+# Configuration and Validation
 # Configuration and validation
 pydantic==2.12.5
 pydantic-settings==2.12.0
 python-dotenv==1.2.1
 
+# PostgreSQL Database
 # PostgreSQL and migrations
 SQLAlchemy==2.0.44
 asyncpg==0.31.0
 psycopg2-binary==2.9.11
 alembic==1.17.2
 
+# WhatsApp Cloud API
 # WhatsApp Cloud API client
 httpx==0.28.1
 
+# Application Logging
 # Structured application logging
 python-json-logger==4.0.0
 
