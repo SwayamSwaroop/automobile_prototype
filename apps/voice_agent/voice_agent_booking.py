@@ -4,6 +4,7 @@ Slots must be explicitly entered by a staff operator. Atomic transactions preven
 multiple callers from reserving the same slot on this one machine. No live DMS or
 customer database is connected here; replace the adapter before production.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -115,7 +116,9 @@ def _list_slots(service_date: str | None, service_type: str | None) -> dict:
     }
 
 
-async def list_slots(service_date: str | None = None, service_type: str | None = None) -> dict:
+async def list_slots(
+    service_date: str | None = None, service_type: str | None = None
+) -> dict:
     return await asyncio.to_thread(_list_slots, service_date, service_type)
 
 
@@ -136,7 +139,10 @@ def _reserve_slot(call_sid: str, slot_id: int, phone: str, name: str) -> dict:
                     "booking_id": existing[0],
                     "repeated_request": True,
                 }
-            return {"status": "unavailable", "message": "This slot was already reserved"}
+            return {
+                "status": "unavailable",
+                "message": "This slot was already reserved",
+            }
 
         slot = db.execute(
             "SELECT service_date, start_time, service_type, booked FROM voice_prototype_slot WHERE id = ?",

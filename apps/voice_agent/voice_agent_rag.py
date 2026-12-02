@@ -1,4 +1,5 @@
 """In-process integration with user's existing RagService; NO new vector DB/LLM."""
+
 import logging
 from collections.abc import AsyncIterator
 
@@ -18,7 +19,9 @@ def ready_rag(request: Request) -> RagService:
     if settings.rag_cache_enabled:
         # Existing shared cache is not scoped by document/module or tenant.
         # Never allow a prior answer from another domain to leak into a call.
-        raise HTTPException(503, "Disable RAG_CACHE_ENABLED until cache scoping is fixed")
+        raise HTTPException(
+            503, "Disable RAG_CACHE_ENABLED until cache scoping is fixed"
+        )
     if not settings.voice_rag_module_name.strip():
         raise HTTPException(503, "VOICE_RAG_MODULE_NAME must be configured")
     return service
@@ -26,14 +29,20 @@ def ready_rag(request: Request) -> RagService:
 
 async def answer_question(service: RagService, db: AsyncSession, question: str):
     return await service.answer(
-        db=db, question=question, module_name=settings.voice_rag_module_name,
+        db=db,
+        question=question,
+        module_name=settings.voice_rag_module_name,
         top_k=settings.rag_top_k,
     )
 
 
-async def stream_question(service: RagService, db: AsyncSession, question: str) -> AsyncIterator[str]:
+async def stream_question(
+    service: RagService, db: AsyncSession, question: str
+) -> AsyncIterator[str]:
     async for sentence in service.answer_stream(
-        db=db, question=question, module_name=settings.voice_rag_module_name,
+        db=db,
+        question=question,
+        module_name=settings.voice_rag_module_name,
         top_k=settings.rag_top_k,
     ):
         if sentence:

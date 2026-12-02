@@ -1,4 +1,5 @@
 """Typed contracts for private control endpoints and Bolna function tools."""
+
 from typing import Literal, Optional
 from uuid import UUID
 
@@ -7,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 def indian_e164(value: str) -> str:
     import re
+
     number = value.strip().replace(" ", "").replace("-", "")
     if re.fullmatch(r"[6-9][0-9]{9}", number):
         number = "+91" + number
@@ -36,6 +38,9 @@ class CallResult(BaseModel):
     execution_id: Optional[str] = None
     status: str
     repeated_request: bool = False
+    note: str = (
+        "Provider request state only. Check GET /voice-agent/calls/{execution_id}/diagnose; queued does not mean dialled."
+    )
 
 
 class RagQuestion(BaseModel):
@@ -44,10 +49,18 @@ class RagQuestion(BaseModel):
 
 
 class RagToolResponse(BaseModel):
-    status: Literal["answered", "unavailable"]
+    status: Literal[
+        "answered",
+        "unavailable",
+        "out_of_scope",
+        "handoff_required",
+        "clarification_required",
+        "slot_lookup_required",
+    ]
     answer: str
     grounded: bool
     retrieved_chunk_count: int = 0
+    route: str = "knowledge"
 
 
 class CallbackRequest(BaseModel):
@@ -77,9 +90,9 @@ class ChatCompletionsRequest(BaseModel):
     stream: bool = True
 
 
-
 class PrototypeSlotCreate(BaseModel):
     """A genuine offered slot manually entered by the test operator."""
+
     model_config = ConfigDict(extra="forbid")
     service_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     start_time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -90,6 +103,7 @@ class PrototypeSlotCreate(BaseModel):
     def valid_date(cls, value: str) -> str:
         from datetime import date, datetime
         from zoneinfo import ZoneInfo
+
         if date.fromisoformat(value) < datetime.now(ZoneInfo("Asia/Kolkata")).date():
             raise ValueError("Service date cannot be in the past")
         return value
@@ -113,3 +127,53 @@ class PrototypeBookingRequest(BaseModel):
     @classmethod
     def valid_phone(cls, value: str) -> str:
         return indian_e164(value)
+
+
+# v9 PostgreSQL dealer/customer/call data contracts.
+from datetime import date, time
+
+
+class DealerSetupRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dealer_name: str = Field(min_length=2, max_length=200)
+    caller_number: str | None = None
+
+
+class DealerSlotRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    service_date: date
+    start_time: time
+    service_type: str = Field(min_length=2, max_length=120)
+
+
+class DealerSlotsSearch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    service_date: date | None = None
+    service_type: str | None = Field(default=None, max_length=120)
+
+    @field_validator("service_date", "service_type", mode="before")
+    @classmethod
+    def empty_as_none(cls, value):
+        return None if value in (None, "", "null") else value
+
+
+class DealerBookSlot(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    request_key: str = Field(min_length=8, max_length=80)
+    slot_id: int = Field(gt=0)
+    customer_phone: str
+    customer_name: str = Field(min_length=2, max_length=160)
+    vehicle_registration: str = Field(min_length=7, max_length=24)
+    vehicle_model: str = Field(min_length=2, max_length=120)
+    confirmed_by_caller: bool
+    execution_id: str | None = Field(default=None, max_length=80)
+
+    @field_validator("customer_phone")
+    @classmethod
+    def ensure_phone(cls, value: str) -> str:
+        return indian_e164(value)
+
+
+class DealerApproveBooking(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dealer_verified_actual_slot: bool

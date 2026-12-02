@@ -1,5 +1,3 @@
-"""Existing FastAPI application, with RAG and Bolna voice-agent integration added."""
-
 """FastAPI entry point for the Automobile Dealership prototype."""
 
 from contextlib import asynccontextmanager
@@ -17,15 +15,24 @@ from apps.shared.exceptions import register_exception_handlers
 
 # Existing RAG, loaded once per FastAPI process.
 from apps.rag.rag_services import RagService
-# The RAG router filename wasn't included in the pasted code; both common names supported.
+
 try:
     from apps.rag.rag_router import router as rag_router
 except ModuleNotFoundError as exc:
     if exc.name != "apps.rag.rag_routes":
         raise
     from apps.rag.rag_router import router as rag_router
+
 from apps.voice_agent.voice_agent_routes import router as voice_agent_router
-from apps.voice_agent.voice_agent_booking_routes import router as voice_agent_llm_router
+from apps.voice_agent.voice_agent_booking_routes import router as voice_booking_router
+from apps.voice_agent.voice_agent_data_routes import (
+    router as voice_data_router,
+    tool_router as voice_tools_router,
+)
+from apps.customers.customer_routes import router as voice_customer_router
+from apps.voice_agent.voice_agent_customer_call_routes import (
+    router as voice_customer_call_router,
+)
 
 from apps.whatsapp_module.whatsapp_routers import (
     WebhookRouter,
@@ -39,11 +46,9 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Keep the existing lifecycle and add the RAG service expected by its routes."""
     """Manage resources without creating database tables."""
 
     logging_runtime.start()
-    logger.info("Application starting", extra={"event": "APPLICATION_STARTING", "category": "SYSTEM"})
     rag_service = RagService(settings)
     app.state.rag_service = rag_service
 
@@ -56,12 +61,17 @@ async def lifespan(app: FastAPI):
     )
 
     try:
-        await rag_service.load()  # It handles an unavailable DB/key without crashing HTTP startup.
-        logger.info("Application started", extra={"event": "APPLICATION_STARTED", "category": "SYSTEM"})
+        await rag_service.load()  # Handles an unavailable DB/key without crashing HTTP startup.
+        logger.info(
+            "Application started",
+            extra={
+                "event": "APPLICATION_STARTED",
+                "category": "SYSTEM",
+            },
+        )
         yield
 
     finally:
-        logger.info("Application shutting down", extra={"event": "APPLICATION_SHUTTING_DOWN", "category": "SYSTEM"})
         logger.info(
             "Automobile Dealership API shutting down",
             extra={
@@ -73,8 +83,6 @@ async def lifespan(app: FastAPI):
         try:
             await rag_service.close()
             await async_engine.dispose()
-            logger.info("Database engine disposed", extra={"event": "DATABASE_ENGINE_DISPOSED", "category": "SYSTEM"})
-
             logger.info(
                 "Database engine disposed",
                 extra={
@@ -84,7 +92,6 @@ async def lifespan(app: FastAPI):
             )
 
         except Exception:
-            logger.exception("Shutdown resource cleanup failed")
             logger.exception(
                 "Database engine failed to dispose cleanly",
                 extra={
@@ -94,7 +101,6 @@ async def lifespan(app: FastAPI):
             )
 
         finally:
-            logger.info("Application shutdown complete", extra={"event": "APPLICATION_SHUTDOWN_COMPLETE", "category": "SYSTEM"})
             logger.info(
                 "Automobile Dealership API shutdown complete",
                 extra={
@@ -132,8 +138,6 @@ app.add_middleware(RequestLoggingMiddleware)
 # Media storage
 media_root = settings.media_root_path
 media_root.mkdir(parents=True, exist_ok=True)
-app.mount(settings.public_media_prefix, StaticFiles(directory=str(media_root)), name="media")
-
 app.mount(
     settings.public_media_prefix,
     StaticFiles(directory=str(media_root)),
@@ -160,10 +164,20 @@ async def health_check() -> dict:
     }
 
 
-# Existing RAG endpoints and new voice control/preview endpoints.
+# Existing RAG endpoints, voice-agent endpoints, and WhatsApp endpoints.
 app.include_router(rag_router)
 app.include_router(voice_agent_router)
-app.include_router(voice_agent_llm_router)
+app.include_router(voice_booking_router)
+app.include_router(voice_data_router)
+app.include_router(voice_tools_router)
+app.include_router(voice_customer_router, prefix="/customers")
+# Legacy v11 endpoint URLs remain functional for clients already using them.
+app.include_router(
+    voice_customer_router,
+    prefix="/voice-agent/customers",
+    include_in_schema=False,
+)
+app.include_router(voice_customer_call_router)
 app.include_router(WebhookRouter)
 if settings.debug:
     app.include_router(WhatsAppRouter)

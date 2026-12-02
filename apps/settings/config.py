@@ -1,4 +1,3 @@
-
 """Central application settings for the Motorix dealership prototype.
 
 Loads environment-specific settings from the project root and exposes
@@ -136,7 +135,7 @@ class Settings(BaseSettings):
     )
 
     # -----------------------------------------
-    # Existing Voice Configuration
+    # Voice Configuration
     # -----------------------------------------
     bolna_api_key: Optional[SecretStr] = None
     bolna_agent_id: str = ""
@@ -161,6 +160,14 @@ class Settings(BaseSettings):
     voice_sqlite_ledger_path: str = (
         "media/voice_agent/bolna_local.sqlite3"
     )
+
+    voice_default_dealer_id: str = "demo-dealer"
+    voice_dealer_name: str = ""
+    voice_data_booking_tools_enabled: bool = False
+    voice_workshop_hours_verified: bool = False
+    voice_workshop_open_time: str = "10:00"
+    voice_workshop_close_time: str = "18:00"
+    voice_postcall_webhook_secret: Optional[SecretStr] = None
 
     # -----------------------------------------
     # Pydantic Settings Configuration
@@ -202,6 +209,12 @@ class Settings(BaseSettings):
         if self.bolna_api_key is None:
             return None
         return self.bolna_api_key.get_secret_value()
+
+    @property
+    def voice_postcall_webhook_secret_value(self) -> Optional[str]:
+        if self.voice_postcall_webhook_secret is None:
+            return None
+        return self.voice_postcall_webhook_secret.get_secret_value()
 
     @property
     def permitted_test_numbers(self) -> frozenset[str]:
