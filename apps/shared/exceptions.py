@@ -2,7 +2,8 @@ import json
 import logging
 from typing import Any
 
-from fastapi import HTTPException, Request
+from fastapi import Request
+from starlette.exceptions import HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
@@ -142,6 +143,40 @@ class FileSaveError(AppError):
             message,
             status_code=500,
             code="FILE_SAVE_ERROR",
+        )
+
+
+class ConfigError(AppError):
+    """Raised when required application configuration is missing or invalid."""
+
+    def __init__(
+        self,
+        message: str = "Application configuration error",
+        *,
+        data: Any = None,
+    ) -> None:
+        super().__init__(
+            message,
+            status_code=500,
+            code="CONFIG_ERROR",
+            data=data,
+        )
+
+
+class UpstreamError(AppError):
+    """Raised when an external service fails or cannot be reached."""
+
+    def __init__(
+        self,
+        message: str = "External service error",
+        *,
+        data: Any = None,
+    ) -> None:
+        super().__init__(
+            message,
+            status_code=502,
+            code="WHATSAPP_API_ERROR",
+            data=data,
         )
 
 
