@@ -20,6 +20,7 @@ from apps.settings.databases.base_class import Base
 # linters from flagging these as "unused" — they are imported for their side
 # effect of registering tables.
 from apps.rag import rag_models  # noqa: F401
+from apps.whatsapp_module import whatsapp_models
 
 # Alembic reads this to know the desired schema state.
 target_metadata = Base.metadata
