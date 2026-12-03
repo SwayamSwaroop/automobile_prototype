@@ -24,7 +24,8 @@ from apps.whatsapp_module import whatsapp_models
 from apps.dealers.dealer_models import VoiceDealer
 from apps.customers.customer_models import VoiceVehicle,VoiceCustomer
 from apps.voice_agent.voice_agent_models import VoiceAppointment,VoiceSlot,VoiceBookingRequest,VoiceCall
-
+from gateway.gateway_models import GatewayRoute
+from apps.service_booking_module import booking_models
 # Alembic reads this to know the desired schema state.
 target_metadata = Base.metadata
 

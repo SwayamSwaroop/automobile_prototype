@@ -1,3 +1,4 @@
+
 """FastAPI entry point for the Automobile Dealership prototype."""
 
 from contextlib import asynccontextmanager
@@ -38,6 +39,13 @@ from apps.whatsapp_module.whatsapp_routers import (
     WebhookRouter,
     WhatsAppRouter,
 )
+
+# --------------------------------------------------
+# NEW: Service reminder and booking API routers
+# --------------------------------------------------
+from apps.service_booking_module.booking_routers import BookingRouter
+from apps.service_booking_module.reminder_routers import ReminderRouter
+
 
 settings = get_settings()
 logging_runtime = configure_logging()
@@ -164,7 +172,9 @@ async def health_check() -> dict:
     }
 
 
-# Existing RAG endpoints, voice-agent endpoints, and WhatsApp endpoints.
+# --------------------------------------------------
+# Existing application routers
+# --------------------------------------------------
 app.include_router(rag_router)
 app.include_router(voice_agent_router)
 app.include_router(voice_booking_router)
@@ -181,3 +191,5 @@ app.include_router(voice_customer_call_router)
 app.include_router(WebhookRouter)
 if settings.debug:
     app.include_router(WhatsAppRouter)
+app.include_router(ReminderRouter)
+app.include_router(BookingRouter)

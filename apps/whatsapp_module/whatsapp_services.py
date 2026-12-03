@@ -208,6 +208,14 @@ async def record_outbound(
     now: datetime,
     error: str | None = None,
 ) -> None:
+
+    # Convert timezone-aware datetime to naive UTC
+    # to match PostgreSQL TIMESTAMP WITHOUT TIME ZONE.
+    if now.tzinfo is not None:
+        event_time = now.astimezone(timezone.utc).replace(tzinfo=None)
+    else:
+        event_time = now
+
     db.add(
         WhatsAppMessageInfo(
             wa_message_id=wa_message_id,
@@ -218,9 +226,10 @@ async def record_outbound(
             payload_json=json.dumps(action.payload),
             delivery_status="failed" if error else "sent",
             error_title=error[:255] if error else None,
-            event_at=now,
+            event_at=event_time,
         )
     )
+
     await db.flush()
 
 
