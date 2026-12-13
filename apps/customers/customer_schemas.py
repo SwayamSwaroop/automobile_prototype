@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from apps.shared.customer_validation import indian_e164, registration
 
-WarrantyStatus = Literal["active", "expired", "unknown"]
+WarrantyStatus = Literal["active", "expired", "unknown","extended"]
 
 
 class CustomerCreate(BaseModel):

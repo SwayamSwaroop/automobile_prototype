@@ -167,7 +167,24 @@ class Settings(BaseSettings):
     voice_workshop_hours_verified: bool = False
     voice_workshop_open_time: str = "10:00"
     voice_workshop_close_time: str = "18:00"
+    voice_max_call_duration_seconds: int = Field(
+        default=300, ge=60, le=3600
+    )
+    voice_silence_check_after_seconds: int = Field(
+        default=20, ge=5, le=120
+    )
+    voice_silence_hangup_after_seconds: int = Field(
+        default=60, ge=15, le=300
+    )
+    voice_allow_bolna_timer_update: bool = False
+    voice_call_hangup_message_en: str = (
+        "Thank you for speaking with our dealership. Goodbye."
+    )
+    voice_call_hangup_message_hi: str = (
+        "हमारे डीलरशिप से बात करने के लिए धन्यवाद। नमस्ते।"
+    )
     voice_postcall_webhook_secret: Optional[SecretStr] = None
+    voice_llm_gateway_key: Optional[SecretStr] = None
 
     # -----------------------------------------
     # Pydantic Settings Configuration
@@ -215,6 +232,12 @@ class Settings(BaseSettings):
         if self.voice_postcall_webhook_secret is None:
             return None
         return self.voice_postcall_webhook_secret.get_secret_value()
+
+    @property
+    def voice_llm_gateway_key_value(self) -> Optional[str]:
+        if self.voice_llm_gateway_key is None:
+            return None
+        return self.voice_llm_gateway_key.get_secret_value()
 
     @property
     def permitted_test_numbers(self) -> frozenset[str]:

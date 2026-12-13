@@ -33,6 +33,9 @@ from apps.customers.customer_routes import router as voice_customer_router
 from apps.voice_agent.voice_agent_customer_call_routes import (
     router as voice_customer_call_router,
 )
+from apps.voice_agent.voice_agent_scope_gateway import (
+    router as voice_scope_gateway_router,
+)
 
 from apps.whatsapp_module.whatsapp_routers import (
     WebhookRouter,
@@ -178,6 +181,7 @@ app.include_router(
     include_in_schema=False,
 )
 app.include_router(voice_customer_call_router)
+app.include_router(voice_scope_gateway_router)
 app.include_router(WebhookRouter)
 if settings.debug:
     app.include_router(WhatsAppRouter)

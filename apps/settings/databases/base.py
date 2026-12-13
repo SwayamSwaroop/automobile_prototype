@@ -23,7 +23,7 @@ from apps.rag import rag_models  # noqa: F401
 from apps.whatsapp_module import whatsapp_models
 from apps.dealers.dealer_models import VoiceDealer
 from apps.customers.customer_models import VoiceVehicle,VoiceCustomer
-from apps.voice_agent.voice_agent_models import VoiceAppointment,VoiceSlot,VoiceBookingRequest,VoiceCall
+from apps.voice_agent.voice_agent_models import VoiceAppointment,VoiceSlot,VoiceBookingRequest,VoiceCall,VoiceCallMessage
 
 # Alembic reads this to know the desired schema state.
 target_metadata = Base.metadata

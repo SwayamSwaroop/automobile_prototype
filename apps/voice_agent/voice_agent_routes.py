@@ -8,11 +8,18 @@ import logging
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.settings.config import settings
 from apps.settings.databases.postgres_db_connection import get_db
 from apps.voice_agent.voice_agent_bolna import BolnaClient, BolnaProviderError
+from apps.voice_agent.voice_agent_conversation_timers import (
+    fetch_current_agent,
+    summarize_timers,
+    apply_desired_timers,
+)
+from apps.shared.dev_only import local_only
 from apps.voice_agent.voice_agent_diagnostics import summarize_execution
 from apps.voice_agent.voice_agent_rag import ready_rag, answer_question
 from apps.voice_agent.voice_agent_domain import evaluate
@@ -260,3 +267,49 @@ async def bolna_webhook(request: Request):
         raise HTTPException(422, "Missing execution ID or status")
     fresh = await record_webhook(execution_id, status)
     return {"accepted": True, "new_status": fresh}
+
+
+class _ConfirmTimerUpdate(BaseModel):
+    confirm: bool = False
+
+
+@router.get(
+    "/provider/conversation-timers",
+    dependencies=[Depends(local_only)],
+    summary="Read live Bolna max call duration and silence timers",
+)
+async def provider_conversation_timers():
+    """Only fetches agent config; does not place a call or change Bolna."""
+    try:
+        return summarize_timers(await fetch_current_agent())
+    except BolnaProviderError as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+
+@router.post(
+    "/provider/conversation-timers/apply",
+    dependencies=[Depends(local_only)],
+    summary="Opt-in apply env timers to saved Bolna agent (explicit confirmation)",
+)
+async def update_provider_conversation_timers(payload: _ConfirmTimerUpdate):
+    if not payload.confirm:
+        raise HTTPException(
+            409,
+            "Set confirm=true after reviewing desired settings and backing up your Bolna agent",
+        )
+    if (
+        settings.voice_silence_check_after_seconds
+        >= settings.voice_silence_hangup_after_seconds
+    ):
+        raise HTTPException(422, "Silence check-in must precede silence hangup")
+    if (
+        settings.voice_silence_hangup_after_seconds
+        >= settings.voice_max_call_duration_seconds
+    ):
+        raise HTTPException(
+            422, "Silence timeout must be shorter than maximum call duration"
+        )
+    try:
+        return await apply_desired_timers()
+    except BolnaProviderError as exc:
+        raise HTTPException(502, str(exc)) from exc
