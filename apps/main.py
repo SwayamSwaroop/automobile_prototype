@@ -185,3 +185,7 @@ app.include_router(voice_scope_gateway_router)
 app.include_router(WebhookRouter)
 if settings.debug:
     app.include_router(WhatsAppRouter)
+
+# Independent Motorix owner business chatbot.
+from apps.business_chatbot.business_chatbot_router import router as business_chatbot_router
+app.include_router(business_chatbot_router)
