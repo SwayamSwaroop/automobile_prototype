@@ -132,7 +132,6 @@ class Settings(BaseSettings):
 
     service_template_name: str = "motorix_service_reminder_v1"
     service_template_language: str = "en"
-
     # -----------------------------------------
     # RAG
     # -----------------------------------------

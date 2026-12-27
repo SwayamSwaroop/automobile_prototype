@@ -60,7 +60,6 @@ from apps.whatsapp_agent.whatsapp_agent_routers import (
     router as whatsapp_agent_router,
 )
 
-
 settings = get_settings()
 logging_runtime = configure_logging()
 logger = logging.getLogger(__name__)
@@ -190,10 +189,7 @@ async def health_check() -> dict:
     }
 
 
-# --------------------------------------------------
 # Existing application routers
-# --------------------------------------------------
-
 app.include_router(rag_router)
 app.include_router(voice_agent_router)
 app.include_router(voice_booking_router)
@@ -216,30 +212,18 @@ app.include_router(
 app.include_router(voice_customer_call_router)
 app.include_router(voice_scope_gateway_router)
 
-# --------------------------------------------------
 # Existing WhatsApp webhook and development APIs
-# --------------------------------------------------
-
 app.include_router(WebhookRouter)
 
 if settings.debug:
     app.include_router(WhatsAppRouter)
 
-# --------------------------------------------------
 # Motorix business chatbot
-# --------------------------------------------------
-
 app.include_router(business_chatbot_router)
 
-# --------------------------------------------------
 # WhatsApp agent and body-shop collaboration
-# --------------------------------------------------
-
 app.include_router(whatsapp_agent_router)
 
-# --------------------------------------------------
 # Service reminder and booking APIs
-# --------------------------------------------------
-
 app.include_router(ReminderRouter)
 app.include_router(BookingRouter)
