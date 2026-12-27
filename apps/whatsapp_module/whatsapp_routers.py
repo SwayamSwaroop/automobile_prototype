@@ -123,15 +123,51 @@ async def receive_webhook(request: Request, db: AsyncSession = Depends(get_db)):
     except AppError as exc:
         raise _http_error(exc) from exc
 
+    from apps.whatsapp_agent.whatsapp_agent_auth import agent_settings
+    from apps.whatsapp_agent import whatsapp_agent_services as agent_service
+    cfg = agent_settings()
+    if cfg.wa_agent_enabled:
+        # A single configured business number owns this inbox. Reject unknown sources.
+        expected_phone_id = get_settings().WA_PHONE_NUMBER_ID
+        for entry in payload.get("entry", []):
+            for change in entry.get("changes", []):
+                value = change.get("value", {})
+                if change.get("field") == "messages" and (not expected_phone_id or str(value.get("metadata", {}).get("phone_number_id", "")) != expected_phone_id):
+                    raise HTTPException(status_code=403, detail="Unexpected WhatsApp phone number")
+                if any(m.get("group_id") or m.get("recipient_type") == "group" for m in value.get("messages", [])):
+                    raise HTTPException(status_code=422, detail="Native WhatsApp group ingestion is not enabled")
+    managed = []
     actions: list[OutboundAction] = []
     async with db.begin():
         for status in events.statuses:
             await whatsapp_services.record_status(db, status=status)
+            if cfg.wa_agent_enabled:
+                await agent_service.sync_status(db, status)
         for msg in events.inbound:
+            if cfg.wa_agent_enabled and msg.text:
+                from apps.whatsapp_agent.whatsapp_agent_ai import redact
+                msg.text = redact(msg.text)
+                if msg.message_type == "text":
+                    msg.raw = {**msg.raw, "text": {"body": msg.text}}
+                elif msg.message_type == "button":
+                    msg.raw = {**msg.raw, "button": {**msg.raw.get("button", {}), "text": msg.text}}
+                elif msg.message_type == "interactive":
+                    interaction = dict(msg.raw.get("interactive", {}))
+                    kind = interaction.get("type")
+                    if kind in {"button_reply", "list_reply"}:
+                        interaction[kind] = {**interaction.get(kind, {}), "title": msg.text}
+                        msg.raw = {**msg.raw, "interactive": interaction}
+                elif msg.message_type in {"image", "document", "audio", "video", "sticker"}:
+                    msg.raw = {**msg.raw, msg.message_type: {**msg.raw.get(msg.message_type, {}), "caption": msg.text}}
             is_new = await whatsapp_services.record_inbound(db, msg=msg)
             if not is_new:  # Meta can retry the same event.
                 continue
             actions.append(whatsapp_services.mark_read_action(msg))
+            if cfg.wa_agent_enabled:
+                chat_id = await agent_service.ingest(db, msg)
+                if chat_id:
+                    managed.append((chat_id, msg.wa_message_id))
+                continue  # managed inbox replaces legacy stateless reply only when enabled
             reply = _reply_action(msg)
             if reply is not None:
                 actions.append(reply)
@@ -146,6 +182,11 @@ async def receive_webhook(request: Request, db: AsyncSession = Depends(get_db)):
             )
             sent, failed = result.sent, result.failed
 
+    for chat_id, source_id in managed:
+        try:
+            await agent_service.auto_reply(db, chat_id, source_id)
+        except Exception:
+            logger.warning("Managed WhatsApp auto reply failed; inspect inbox", exc_info=False)
     logger.info(
         "WhatsApp webhook processed: inbound=%s statuses=%s sent=%s failed=%s",
         len(events.inbound), len(events.statuses), sent, failed,

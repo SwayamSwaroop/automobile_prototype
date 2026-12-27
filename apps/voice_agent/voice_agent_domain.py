@@ -19,8 +19,8 @@ class DomainDecision:
 
 # Match whole Latin words (avoid 'go' inside 'going'). Devanagari is substring-based.
 OFF_TOPIC = (
-    r"\b(?:vegetarian|breakfast|idli|sambar|sambhar|recipe|cooking|food|coding|programming|python|javascript|golang|compiler|weather|football|cricket|election|politics|movie|joke|stocks?|cryptocurrency)\b",
-    r"नाश्त|इडली|सांभर|खाना बनान|रेसिपी|कोडिंग|प्रोग्रामिंग|पाइथन|राजनीति|मौसम|क्रिकेट|फुटबॉल|फिल्म|चुटकुल",
+    r"\b(?:vegetarian|breakfast|idli|sambar|sambhar|biryani|biriyani|lunch|dinner|snack|restaurant|recipe|cooking|food|coding|programming|python|javascript|golang|compiler|weather|football|cricket|election|politics|movie|joke|stocks?|cryptocurrency)\b",
+    r"नाश्त|इडली|सांभर|बिरयानी|बिरयाणी|खाना बनान|भोजन|खाना|रेस्टोरेंट|रेसिपी|कोडिंग|प्रोग्रामिंग|पाइथन|राजनीति|मौसम|क्रिकेट|फुटबॉल|फिल्म|चुटकुल",
 )
 AUTOMOTIVE = (
     r"\b(?:car|bike|scooter|vehicle|automobile|activa|honda|tata|maruti|hyundai|kia|suzuki|hero|yamaha|royal enfield|engine|tyre|tire|workshop|mechanic|servic(?:e|ing)|repair|maintenance|warranty|insurance|insur(?:ed|ance)|claim|policy|premium|renewal|slot|booking|appointment|job card|spare parts|mileage|test drive|showroom|loan|emi|road tax|registration|rc|puc|pickup|drop)\b",

@@ -149,3 +149,33 @@ class VoiceAppointment(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class VoiceCallMessage(Base):
+    """One ordered spoken turn from an authoritative Bolna transcript.
+
+    Imported after a call (not a live recording). Re-sync updates the same rows.
+    Inherits the EXISTING Base and its rag_core metadata; no schema override.
+    """
+
+    __tablename__ = "call_message"
+    __table_args__ = (
+        UniqueConstraint(
+            "execution_id", "sequence_no", name="uq_voice_call_message_sequence"
+        ),
+        Index("ix_voice_call_message_execution", "execution_id"),
+    )
+    message_id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, autoincrement=True
+    )
+    execution_id: Mapped[str] = mapped_column(
+        String(80), ForeignKey("call.execution_id", ondelete="CASCADE"), nullable=False
+    )
+    sequence_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    speaker: Mapped[str] = mapped_column(String(20), nullable=False)
+    message_text: Mapped[str] = mapped_column(Text, nullable=False)
+    domain_route: Mapped[str | None] = mapped_column(String(40))
+    review_flag: Mapped[str | None] = mapped_column(String(60))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )

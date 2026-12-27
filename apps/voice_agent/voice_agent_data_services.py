@@ -6,7 +6,7 @@ an operational booking. Caller identity and extracted fields need verification.
 
 from __future__ import annotations
 from uuid import UUID
-from sqlalchemy import select
+from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from apps.voice_agent.voice_agent_models import (
     VoiceDealer,
@@ -14,7 +14,9 @@ from apps.voice_agent.voice_agent_models import (
     VoiceCustomer,
     VoiceVehicle,
     VoiceBookingRequest,
+    VoiceCallMessage,
 )
+from apps.voice_agent.voice_agent_call_messages import parse_turns, annotate_turns
 from apps.voice_agent.voice_agent_data_helpers import (
     flatten_extractions,
     first_text,
@@ -89,8 +91,13 @@ async def sync_execution(db: AsyncSession, execution: dict) -> dict:
     )
     # Do not replace the observed phone with a possibly misheard spoken phone.
     customer_name = first_text(extracted, "customer_name", "name")
-    transcript = execution.get("transcript")
-    transcript = transcript[:100_000] if isinstance(transcript, str) else None
+    raw_transcript = execution.get("transcript")
+    # Explicit fallback for documented integration wrappers; do not guess text
+    # from call summaries or tool logs.
+    if raw_transcript is None:
+        raw_transcript = execution.get("conversation_transcript")
+    transcript, parsed_turns = parse_turns(raw_transcript)
+    messages, possible_scope_violations = annotate_turns(parsed_turns)
     summary = execution.get("summary")
     summary = summary[:10_000] if isinstance(summary, str) else None
     status = str(execution.get("status") or "unknown")[:40]
@@ -163,13 +170,29 @@ async def sync_execution(db: AsyncSession, execution: dict) -> dict:
     if not existing:
         db.add(call)
     await db.flush()
+    # A full post-call execution snapshot is authoritative. Replace per-turn
+    # rows in the SAME transaction to keep repeated syncs idempotent.
+    # A provider response without a transcript must NOT erase a past transcript.
+    if transcript is not None and messages:
+        await db.execute(
+            delete(VoiceCallMessage).where(
+                VoiceCallMessage.execution_id == execution_id
+            )
+        )
+        db.add_all(
+            [VoiceCallMessage(execution_id=execution_id, **row) for row in messages]
+        )
     request = await db.scalar(
         select(VoiceBookingRequest).where(
             VoiceBookingRequest.dealer_id == dealer.dealer_id,
             VoiceBookingRequest.execution_id == execution_id,
         )
     )
-    if is_booking_interest(extracted, transcript):
+    if is_booking_interest(
+        extracted,
+        transcript,
+        user_turns=[t["message_text"] for t in parsed_turns if t["speaker"] == "user"],
+    ):
         request = request or VoiceBookingRequest(
             dealer_id=dealer.dealer_id,
             execution_id=execution_id,
@@ -201,6 +224,17 @@ async def sync_execution(db: AsyncSession, execution: dict) -> dict:
         if request.request_id is None:
             db.add(request)
     await db.commit()
+    warning = None
+    if not transcript:
+        warning = (
+            "Bolna returned no transcript. If the call just ended, "
+            "wait for status completed and sync again; otherwise inspect the Bolna execution."
+        )
+    elif not messages:
+        warning = (
+            "A transcript was returned and saved to rag_core.call, but no "
+            "speaker-labelled turns could be parsed. Check the provider transcript format."
+        )
     return {
         "execution_id": execution_id,
         "dealer_id": dealer.dealer_id,
@@ -214,5 +248,11 @@ async def sync_execution(db: AsyncSession, execution: dict) -> dict:
         ),
         "booking_request_for_review": bool(request),
         "appointment_confirmed": False,
+        "message_count": len(messages),
+        "transcript_characters": len(transcript or ""),
+        "transcript_format": type(raw_transcript).__name__,
+        "storage_warning": warning,
+        "possible_off_topic_replies": possible_scope_violations,
+        "messages_imported": bool(transcript is not None and messages),
         "note": "No appointment is confirmed by post-call extraction. Use the booking tool and verify its result.",
     }

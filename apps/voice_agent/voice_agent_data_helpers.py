@@ -58,7 +58,9 @@ def first_text(data: dict, *keys: str) -> str | None:
     return None
 
 
-def is_booking_interest(extracted: dict, transcript: str | None) -> bool:
+def is_booking_interest(
+    extracted: dict, transcript: str | None, *, user_turns: list[str] | None = None
+) -> bool:
     status = extracted.get("booking_requested", extracted.get("booking_intent"))
     if status is True or (
         isinstance(status, str)
@@ -67,14 +69,29 @@ def is_booking_interest(extracted: dict, transcript: str | None) -> bool:
         return True
     # Only create a REVIEW task; this is NEVER confirmation or calendar availability.
     # Check caller turns only; assistant greetings mentioning "booking" are not intent.
-    utterances = "\n".join(
-        line.split(":", 1)[1]
-        for line in (transcript or "").splitlines()
-        if line.strip().lower().startswith("user:")
+    if user_turns is not None:
+        utterances = "\n".join(user_turns)
+    else:
+        utterances = "\n".join(
+            line.split(":", 1)[1]
+            for line in (transcript or "").splitlines()
+            if line.strip().lower().startswith(("user:", "customer:", "caller:"))
+        )
+    if not utterances.strip():
+        return False
+    # Intent only. This can create a needs_review record, NEVER an appointment.
+    # Generic questions like "What services do you offer?" must NOT count.
+    explicit_booking = r"\b(?:book(?:ed|ing)?|appointments?|slots?|reserve|reservation)\b|बुकिंग|बुक करना|स्लॉट|अपॉइंटमेंट|रिज़र्व"
+    wanting_service = (
+        r"(?:सर्विस(?:िंग)?|servic(?:e|ing))\s*.{0,40}"
+        r"(?:करवाना|करवानी|करनी|करानी|चाहिए|करना है|के लिए|tomorrow|kal|कल|"
+        r"book|booking|appointment|schedule|karni|karwana|karani|chahiye|needed|want to)"
     )
+    want_service_first = r"(?:want to|need to|please|कल|tomorrow|kal)\s*.{0,35}(?:service|servicing|सर्विस)"
     return bool(
-        utterances
-        and re.search(
-            r"\bbook(?:ed|ing)?\b|बुकिंग|बुक करना|appointment", utterances, flags=re.I
+        re.search(
+            explicit_booking + "|" + wanting_service + "|" + want_service_first,
+            utterances,
+            flags=re.I,
         )
     )
