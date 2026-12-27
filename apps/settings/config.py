@@ -114,6 +114,18 @@ class Settings(BaseSettings):
 
     # True: simulation, False: send via Meta
     WA_DRY_RUN: bool = True
+    # -----------------------------------------
+    # Service Booking / Gateway Binding
+    # -----------------------------------------
+    booking_admin_api_key: SecretStr
+
+    gateway_bind_token: SecretStr | None = None
+
+    gateway_bind_url: str = (
+        "http://127.0.0.1:8080/internal/bind-route"
+    )
+
+    service_template_name: str = "motorix_service_reminder_v1"
 
     # WhatsApp development API authentication
     wa_dev_api_key: Optional[SecretStr] = None

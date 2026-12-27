@@ -1,3 +1,4 @@
+
 """FastAPI entry point for the Automobile Dealership prototype."""
 
 from contextlib import asynccontextmanager

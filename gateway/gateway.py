@@ -29,9 +29,16 @@ load_dotenv(
     override=True,
 )
 
-# Must be imported after load_dotenv()
+
+# ==============================================
+# Import gateway modules AFTER loading .env
+# ==============================================
+
 import store
 import whatsapp
+
+# NEW: Internal Gateway Route Binding
+from gateway_route_bind import RouteBindRouter
 
 
 # ==============================================
@@ -75,7 +82,19 @@ MENU_TEXT = (
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("gateway")
 
+
+# ==============================================
+# Initialize FastAPI
+# ==============================================
+
 app = FastAPI(title="Shared WhatsApp Gateway")
+
+
+# ==============================================
+# NEW: Register Gateway Binding Router
+# ==============================================
+
+app.include_router(RouteBindRouter)
 
 
 # ==============================================
@@ -295,8 +314,11 @@ def forward(
 
     target = urlparse(url)
 
+    # Prevent forwarding loop to gateway itself
     if target.port == 8080 and target.hostname in {
-        "localhost", "127.0.0.1", "::1"
+        "localhost",
+        "127.0.0.1",
+        "::1",
     }:
         log.error(
             "Blocked gateway forwarding loop: %s",
