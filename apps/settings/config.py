@@ -39,9 +39,11 @@ def _select_env_file() -> str:
 
 
 class Settings(BaseSettings):
+
     # -----------------------------------------
     # Application
     # -----------------------------------------
+
     environment: str = "development"
     debug: bool = False
 
@@ -53,6 +55,7 @@ class Settings(BaseSettings):
     # -----------------------------------------
     # PostgreSQL
     # -----------------------------------------
+
     postgres_user: Optional[str] = None
     postgres_password: Optional[SecretStr] = None
     postgres_db: Optional[str] = None
@@ -61,9 +64,11 @@ class Settings(BaseSettings):
     database_url: str = Field(default="", repr=False)
 
     db_schema: str = "rag_core"
+
     # -----------------------------------------
     # Media / Storage
     # -----------------------------------------
+
     media_root: str = "media"
     public_media_prefix: str = "/media"
     media_storage_backend: str = "local"
@@ -81,11 +86,13 @@ class Settings(BaseSettings):
     # -----------------------------------------
     # CORS
     # -----------------------------------------
+
     cors_allow_origins: str = "*"
 
     # -----------------------------------------
     # Logging
     # -----------------------------------------
+
     log_level: str = "INFO"
     log_format: str = "console"
     log_queue_size: int = 10_000
@@ -97,6 +104,7 @@ class Settings(BaseSettings):
     # -----------------------------------------
     # WhatsApp Cloud API
     # -----------------------------------------
+
     WA_ACCESS_TOKEN: str = ""
     WA_PHONE_NUMBER_ID: str = ""
     WA_WABA_ID: str = ""
@@ -106,12 +114,31 @@ class Settings(BaseSettings):
 
     # True: simulation, False: send via Meta
     WA_DRY_RUN: bool = True
+
+    # WhatsApp development API authentication
     wa_dev_api_key: Optional[SecretStr] = None
+
+    # -----------------------------------------
+    # Service Booking / Gateway Binding
+    # -----------------------------------------
+
+    booking_admin_api_key: SecretStr
+
+    gateway_bind_token: SecretStr | None = None
+
+    gateway_bind_url: str = (
+        "http://127.0.0.1:8080/internal/bind-route"
+    )
+
+    service_template_name: str = "motorix_service_reminder_v1"
+    service_template_language: str = "en"
 
     # -----------------------------------------
     # RAG
     # -----------------------------------------
+
     rag_enabled: bool = True
+
     gemini_api_key: Optional[str] = None
     gemini_embedding_model: str = "gemini-embedding-001"
     gemini_chat_model: str = "gemini-2.5-flash"
@@ -119,18 +146,27 @@ class Settings(BaseSettings):
     rag_embedding_dimension: int = Field(
         default=1536, ge=128, le=3072
     )
-    rag_top_k: int = Field(default=5, ge=1, le=20)
+
+    rag_top_k: int = Field(
+        default=5, ge=1, le=20
+    )
+
     rag_max_chunk_chars: int = Field(
         default=1800, ge=200
     )
+
     rag_chunk_overlap_chars: int = Field(
         default=200, ge=0
     )
+
     rag_upload_dir: str = "media/rag/documents"
+
     rag_max_output_tokens: int = Field(
         default=350, ge=32, le=8192
     )
+
     rag_cache_enabled: bool = True
+
     rag_cache_similarity_threshold: float = Field(
         default=0.95, ge=0.5, le=1.0
     )
@@ -138,18 +174,22 @@ class Settings(BaseSettings):
     # -----------------------------------------
     # Voice Configuration
     # -----------------------------------------
+
     bolna_api_key: Optional[SecretStr] = None
     bolna_agent_id: str = ""
     bolna_api_base: str = "https://api.bolna.ai"
     bolna_caller_id: str = ""
+
     bolna_timeout_seconds: float = Field(
         default=15, ge=3, le=60
     )
 
     voice_rag_module_name: str = "dealership"
+
     voice_rag_max_question_chars: int = Field(
         default=1500, ge=50, le=6000
     )
+
     voice_rag_history_turns: int = Field(
         default=2, ge=0, le=5
     )
@@ -158,6 +198,7 @@ class Settings(BaseSettings):
     voice_allowed_test_numbers: str = ""
     voice_callback_requests_enabled: bool = False
     voice_prototype_booking_enabled: bool = False
+
     voice_sqlite_ledger_path: str = (
         "media/voice_agent/bolna_local.sqlite3"
     )
@@ -165,31 +206,40 @@ class Settings(BaseSettings):
     voice_default_dealer_id: str = "demo-dealer"
     voice_dealer_name: str = ""
     voice_data_booking_tools_enabled: bool = False
+
     voice_workshop_hours_verified: bool = False
     voice_workshop_open_time: str = "10:00"
     voice_workshop_close_time: str = "18:00"
+
     voice_max_call_duration_seconds: int = Field(
         default=300, ge=60, le=3600
     )
+
     voice_silence_check_after_seconds: int = Field(
         default=20, ge=5, le=120
     )
+
     voice_silence_hangup_after_seconds: int = Field(
         default=60, ge=15, le=300
     )
+
     voice_allow_bolna_timer_update: bool = False
+
     voice_call_hangup_message_en: str = (
         "Thank you for speaking with our dealership. Goodbye."
     )
+
     voice_call_hangup_message_hi: str = (
         "हमारे डीलरशिप से बात करने के लिए धन्यवाद। नमस्ते।"
     )
+
     voice_postcall_webhook_secret: Optional[SecretStr] = None
     voice_llm_gateway_key: Optional[SecretStr] = None
 
     # -----------------------------------------
     # Pydantic Settings Configuration
     # -----------------------------------------
+
     model_config = SettingsConfigDict(
         env_file=_select_env_file(),
         env_file_encoding="utf-8",
@@ -200,22 +250,26 @@ class Settings(BaseSettings):
     # -----------------------------------------
     # Secret Helpers
     # -----------------------------------------
+
     @property
     def postgres_password_value(self) -> Optional[str]:
         if self.postgres_password is None:
             return None
+
         return self.postgres_password.get_secret_value()
 
     @property
     def aws_secret_access_key_value(self) -> Optional[str]:
         if self.aws_secret_access_key is None:
             return None
+
         return self.aws_secret_access_key.get_secret_value().strip()
 
     @property
     def aws_session_token_value(self) -> Optional[str]:
         if self.aws_session_token is None:
             return None
+
         return self.aws_session_token.get_secret_value().strip()
 
     @property
@@ -226,18 +280,21 @@ class Settings(BaseSettings):
     def bolna_api_key_value(self) -> Optional[str]:
         if self.bolna_api_key is None:
             return None
+
         return self.bolna_api_key.get_secret_value()
 
     @property
     def voice_postcall_webhook_secret_value(self) -> Optional[str]:
         if self.voice_postcall_webhook_secret is None:
             return None
+
         return self.voice_postcall_webhook_secret.get_secret_value()
 
     @property
     def voice_llm_gateway_key_value(self) -> Optional[str]:
         if self.voice_llm_gateway_key is None:
             return None
+
         return self.voice_llm_gateway_key.get_secret_value()
 
     @property
@@ -251,6 +308,7 @@ class Settings(BaseSettings):
     # -----------------------------------------
     # Database Connection URL Helpers
     # -----------------------------------------
+
     def _database_url_for(self, drivername: str) -> str:
         """Convert a PostgreSQL URL to a target driver."""
 
@@ -283,6 +341,7 @@ class Settings(BaseSettings):
     @property
     def async_db_url(self) -> str:
         """SQLAlchemy asynchronous engine URL."""
+
         return self._database_url_for(
             "postgresql+asyncpg"
         )
@@ -290,6 +349,7 @@ class Settings(BaseSettings):
     @property
     def sync_db_url(self) -> str:
         """SQLAlchemy synchronous engine URL."""
+
         return self._database_url_for(
             "postgresql+psycopg2"
         )
@@ -297,11 +357,13 @@ class Settings(BaseSettings):
     @property
     def psycopg2_dsn(self) -> str:
         """Raw connection URL accepted by psycopg2.connect()."""
+
         return self._database_url_for("postgresql")
 
     # -----------------------------------------
     # Paths and Media Helpers
     # -----------------------------------------
+
     def project_file(self, relative_file: str) -> Path:
         path = (ROOT_DIR / relative_file).resolve()
 
