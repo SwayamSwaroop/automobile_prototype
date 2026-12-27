@@ -142,24 +142,13 @@ def parse_webhook(*, payload: dict) -> WebhookEvents:
 
 async def record_inbound(db: AsyncSession, *, msg: InboundMessage) -> bool:
     """Store an inbound message; False if this wamid was already processed (Meta retries)."""
-    existing = await db.scalar(
-        select(WhatsAppMessageInfo.id).where(WhatsAppMessageInfo.wa_message_id == msg.wa_message_id)
-    )
-    if existing:
-        logger.info("Service | RecordInbound | duplicate", extra={"wa_message_id": msg.wa_message_id})
+    from sqlalchemy.dialects.postgresql import insert
+    stmt = insert(WhatsAppMessageInfo).values(
+        wa_message_id=msg.wa_message_id, direction="inbound", customer_phone=msg.from_phone,
+        message_type=msg.message_type, body=msg.text, payload_json=json.dumps(msg.raw), event_at=msg.event_at,
+    ).on_conflict_do_nothing(index_elements=["wa_message_id"]).returning(WhatsAppMessageInfo.id)
+    if (await db.execute(stmt)).scalar_one_or_none() is None:
         return False
-    db.add(
-        WhatsAppMessageInfo(
-            wa_message_id=msg.wa_message_id,
-            direction="inbound",
-            customer_phone=msg.from_phone,
-            message_type=msg.message_type,
-            body=msg.text,
-            payload_json=json.dumps(msg.raw),
-            event_at=msg.event_at,
-        )
-    )
-    await db.flush()
     logger.info(
         "Service | RecordInbound | success",
         extra={"phone": _mask_phone(msg.from_phone), "msg_type": msg.message_type},

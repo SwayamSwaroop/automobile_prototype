@@ -189,3 +189,7 @@ if settings.debug:
 # Independent Motorix owner business chatbot.
 from apps.business_chatbot.business_chatbot_router import router as business_chatbot_router
 app.include_router(business_chatbot_router)
+
+# Dealership WhatsApp inbox and internal body-shop collaboration.
+from apps.whatsapp_agent.whatsapp_agent_routers import router as whatsapp_agent_router
+app.include_router(whatsapp_agent_router)

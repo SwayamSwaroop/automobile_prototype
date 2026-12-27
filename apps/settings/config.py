@@ -106,6 +106,7 @@ class Settings(BaseSettings):
 
     # True: simulation, False: send via Meta
     WA_DRY_RUN: bool = True
+    wa_dev_api_key: Optional[SecretStr] = None
 
     # -----------------------------------------
     # RAG

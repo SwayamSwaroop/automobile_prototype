@@ -25,6 +25,7 @@ from apps.dealers.dealer_models import VoiceDealer
 from apps.customers.customer_models import VoiceVehicle,VoiceCustomer
 from apps.voice_agent.voice_agent_models import VoiceAppointment,VoiceSlot,VoiceBookingRequest,VoiceCall,VoiceCallMessage
 from apps.business_chatbot import business_chatbot_models  # noqa: F401
+from apps.whatsapp_agent import whatsapp_agent_models  # noqa: F401
 
 
 

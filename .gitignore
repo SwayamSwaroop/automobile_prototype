@@ -34,4 +34,6 @@ scripts/
 tests/
 integration/
 demo/
+local_whatsapp_test/
+private_whatsapp_photos/
 
